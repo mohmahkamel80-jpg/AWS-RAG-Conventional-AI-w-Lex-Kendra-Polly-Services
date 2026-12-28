@@ -1,0 +1,29 @@
+sequenceDiagram
+    autonumber
+    actor User as User (Chat / Voice / Connect)
+    participant Lex as Amazon Lex V2
+    participant Lambda as AWS Lambda Orchestrator
+    participant Comp as Amazon Comprehend
+    participant Trans as Amazon Translate
+    participant Kendra as Amazon Kendra
+    participant DDB as Amazon DynamoDB
+    participant Polly as Amazon Polly
+
+    User->>Lex: Speaks or types query
+    Lex->>Lambda: Triggers fulfillment webhook (intent + slots)
+    Lambda->>Comp: Inspect for PII, sentiment & safety
+    Comp-->>Lambda: Redacted text & sentiment score
+    opt Non-English Query
+        Lambda->>Trans: Translate query to English
+        Trans-->>Lambda: Translated query
+    end
+    Lambda->>Kendra: Semantic search query
+    Kendra-->>Lambda: Ranked passages, FAQs & snippets
+    Lambda->>DDB: Fetch/update conversation history & context
+    DDB-->>Lambda: Session state
+    opt Voice Channel
+        Lambda->>Polly: Synthesize Neural TTS (MP3/PCM)
+        Polly-->>Lambda: Audio stream
+    end
+    Lambda-->>Lex: Return text/audio response
+    Lex-->>User: Deliver final answer

@@ -1,0 +1,52 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Conversational AI RAG with Amazon Lex, Kendra, Comprehend, Polly & DynamoDB
+
+Parameters:
+  KendraIndexId:
+    Type: String
+    Description: Existing Amazon Kendra Index ID
+
+Resources:
+  SessionTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ConversationalRAGSessions
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: session_id
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: session_id
+          KeyType: HASH
+        - AttributeName: timestamp
+          KeyType: RANGE
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  RAGOrchestratorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../src/lambda/
+      Handler: handler.lambda_handler
+      Runtime: python3.12
+      Timeout: 30
+      Tracing: Active
+      Environment:
+        Variables:
+          KENDRA_INDEX_ID: !Ref KendraIndexId
+          SESSION_TABLE_NAME: !Ref SessionTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SessionTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - kendra:Query
+                - comprehend:DetectPiiEntities
+                - comprehend:DetectSentiment
+                - polly:SynthesizeSpeech
+                - translate:TranslateText
+              Resource: '*'
